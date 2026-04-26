@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>AutoFlip AI Agent (MVP)</title>
+    <style>
+      body { font-family: Arial, sans-serif; max-width: 980px; margin: 24px auto; padding: 0 12px; }
+      .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+      input, textarea, button { width: 100%; padding: 10px; box-sizing: border-box; }
+      .card { border: 1px solid #ddd; border-radius: 8px; padding: 14px; margin-top: 18px; }
+      .result { white-space: pre-wrap; background: #f6f8fa; padding: 12px; border-radius: 8px; }
+    </style>
+  </head>
+  <body>
+    <h1>⚙️ AutoFlip AI Agent — MVP</h1>
+    <p>Оценка авто, расчет прибыли и рекомендация “БРАТЬ/НЕ БРАТЬ”.</p>
+
+    <div class="grid">
+      <input id="vin" placeholder="VIN (опционально)" />
+      <input id="make" placeholder="Марка" />
+      <input id="model" placeholder="Модель" />
+      <input id="year" type="number" placeholder="Год" />
+      <input id="mileage" type="number" placeholder="Пробег (км)" />
+      <input id="auction" type="number" placeholder="Цена на аукционе ($)" />
+      <input id="delivery" type="number" placeholder="Доставка ($)" />
+      <input id="other" type="number" placeholder="Прочие расходы ($)" />
+      <input id="location" placeholder="Локация" />
+      <textarea id="damage" placeholder="Тип повреждения (например: front + suspension)"></textarea>
+    </div>
+
+    <div class="card">
+      <label>Фото (обязательно, можно несколько URL через запятую)</label>
+      <textarea id="photos" placeholder="https://img1.jpg, https://img2.jpg"></textarea>
+      <button onclick="evaluateCar()">Оценить авто</button>
+    </div>
+
+    <div class="card result" id="out">Результат появится здесь.</div>
+
+    <script>
+      async function evaluateCar() {
+        const photos = document.getElementById('photos').value
+          .split(',')
+          .map(x => x.trim())
+          .filter(Boolean);
+
+        const payload = {
+          vin: document.getElementById('vin').value,
+          make: document.getElementById('make').value,
+          model: document.getElementById('model').value,
+          year: Number(document.getElementById('year').value),
+          mileage_km: Number(document.getElementById('mileage').value),
+          auction_price: Number(document.getElementById('auction').value),
+          delivery_cost: Number(document.getElementById('delivery').value || 0),
+          other_costs: Number(document.getElementById('other').value || 0),
+          location: document.getElementById('location').value,
+          damage_type: document.getElementById('damage').value,
+          photos,
+        };
+
+        const out = document.getElementById('out');
+        out.textContent = 'Считаем...';
+
+        try {
+          const res = await fetch('/api/evaluate', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload),
+          });
+          const data = await res.json();
+
+          if (!res.ok) {
+            out.textContent = `Ошибка: ${data.error || 'Неизвестная ошибка'}`;
+            return;
+          }
+
+          out.textContent = `🚗 ${payload.make} ${payload.model} ${payload.year}\n\n` +
+            `💥 Повреждения: ${data.detected_damage_tags.join(', ')}\n` +
+            `🔧 Ремонт: $${data.repair.min}–$${data.repair.max} (${data.repair.complexity})\n` +
+            `💰 Себестоимость: $${data.finance.total_cost}\n` +
+            `💸 Продажа: ~$${data.finance.expected_sale}\n\n` +
+            `📊 Прибыль: $${data.finance.profit} (${data.finance.margin_pct}%)\n` +
+            `⚠️ Риск: ${data.risk_pct}%\n\n` +
+            `👉 РЕШЕНИЕ: ${data.decision}`;
+        } catch (e) {
+          out.textContent = `Ошибка сети: ${e}`;
+        }
+      }
+    </script>
+  </body>
+</html>
